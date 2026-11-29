@@ -7,21 +7,39 @@ A Docker runtime for Apple silicon built on [Apple Container](https://github.com
 - Apple silicon
 - macOS 26 or later (tested on macOS 27)
 
-## Usage
+## Installation
 
-Install Apple’s `container` CLI, the Docker CLI and Git LFS. Run `git lfs pull` after cloning to fetch the bundled guest archive. From the project root, build with Swift 6.2 or later, start the Apple container service, and run the environment check.
+### Homebrew
+
+The Homebrew formula builds the development snapshot from source and requires Xcode 26 or later. Your GitHub account needs read access to the [TomoriLab tap](https://github.com/TomoriLab/homebrew-tap). Homebrew installs the Apple container and Docker CLIs as dependencies.
+
+```bash
+brew install TomoriLab/tap/containerdock
+```
+
+### Build from source
+
+Install Apple’s `container` CLI, the Docker CLI and Git LFS. Run `git lfs pull` after cloning to fetch the bundled guest archive. From the project root, build with Swift 6.2 or later and add the executable directory to your shell’s PATH.
 
 ```bash
 swift build -c release
+export PATH="$PWD/.build/release:$PATH"
+```
+
+## Usage
+
+Start the Apple container service and check that containerdock can connect. The current snapshot requires Apple container 1.7.1.
+
+```bash
 container system start
-.build/release/containerdock doctor
+containerdock doctor
 ```
 
 Initialize and start the default profile. The `start` command switches the active Docker context to `containerdock`. Check the context and run a test container.
 
 ```bash
-.build/release/containerdock init
-.build/release/containerdock start
+containerdock init
+containerdock start
 docker context show
 docker run --rm hello-world
 ```
@@ -29,8 +47,8 @@ docker run --rm hello-world
 Check the profile status. When you are finished, stop the profile.
 
 ```bash
-.build/release/containerdock status
-.build/release/containerdock stop
+containerdock status
+containerdock stop
 ```
 
 ### Configure CPU and memory
@@ -40,9 +58,9 @@ Each profile defaults to 4 virtual CPUs and 4096 MiB of memory. Both `init [NAME
 For example, start a profile named `dev` with 2 virtual CPUs and 2048 MiB of memory. Use `status` to see the configured allocation. Apple container 1.7.1 adds one vCPU and 128 MiB for the guest runtime, so `docker info` can report higher totals.
 
 ```bash
-.build/release/containerdock init dev --cpus 2 --memory 2048
-.build/release/containerdock start dev
-.build/release/containerdock status dev
+containerdock init dev --cpus 2 --memory 2048
+containerdock start dev
+containerdock status dev
 ```
 
 Before the first start, run `init` again with the same profile name to change either setting. Once the VM exists, its allocation is fixed even when stopped. To use a different allocation, initialize another named profile. Each profile has its own guest disk and Docker data.
