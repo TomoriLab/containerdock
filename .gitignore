@@ -1,0 +1,6 @@
+.build/
+.swiftpm/
+.vscode/
+.DS_Store
+
+/containerdock-guest-*.oci.tar

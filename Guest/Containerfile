@@ -1,0 +1,26 @@
+FROM docker.io/library/debian:trixie-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b
+
+# Docker runs under a dedicated user manager. The engine account does not belong to the system Docker group.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates dbus-user-session docker.io fuse-overlayfs iproute2 iptables \
+        libpam-systemd passwd rootlesskit slirp4netns systemd-sysv uidmap \
+    && find /var/lib/apt/lists -type f -delete \
+    && groupadd --gid 1000 engine \
+    && useradd --uid 1000 --gid engine --create-home --home-dir /home/docker --shell /usr/sbin/nologin docker \
+    && grep -q '^docker:' /etc/subuid && grep -q '^docker:' /etc/subgid \
+    && test -x /usr/share/docker.io/contrib/dockerd-rootless.sh \
+    && for unit in docker.service docker.socket containerd.service; do ln -sfn /dev/null "/etc/systemd/system/$unit"; done \
+    && install -d /var/lib/systemd/linger /etc/systemd/user/default.target.wants /etc/systemd/system/multi-user.target.wants \
+    && install -d /etc/systemd/system/user@1000.service.requires \
+    && ln -s ../containerdock-filesystems.service /etc/systemd/system/user@1000.service.requires/containerdock-filesystems.service \
+    && touch /var/lib/systemd/linger/docker \
+    && ln -s ../containerdock-engine.service /etc/systemd/user/default.target.wants/containerdock-engine.service \
+    && ln -s /usr/lib/systemd/system/user@.service /etc/systemd/system/multi-user.target.wants/user@1000.service \
+    && truncate -s 0 /etc/machine-id
+
+COPY containerdock-filesystems.service /etc/systemd/system/containerdock-filesystems.service
+COPY containerdock-devices.conf /etc/tmpfiles.d/containerdock-devices.conf
+COPY containerdock-engine.service /etc/systemd/user/containerdock-engine.service
+
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

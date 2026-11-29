@@ -1,0 +1,15 @@
+[Unit]
+Description=Prepare private guest filesystems for nested user namespaces
+After=systemd-tmpfiles-setup.service
+Before=user@1000.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=containerdock-private
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/install -d -m 0700 /run/containerdock-private/proc /run/containerdock-private/sys
+ExecStart=/usr/bin/mount -t proc -o nosuid,nodev,noexec proc /run/containerdock-private/proc
+ExecStart=/usr/bin/mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /run/containerdock-private/sys
+ExecStopPost=-/usr/bin/umount /run/containerdock-private/sys
+ExecStopPost=-/usr/bin/umount /run/containerdock-private/proc

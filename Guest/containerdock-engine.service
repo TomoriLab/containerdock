@@ -1,0 +1,18 @@
+[Unit]
+Description=Rootless ContainerDock engine
+ConditionUser=1000
+
+[Service]
+Type=notify
+NotifyAccess=all
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns
+ExecStartPre=/usr/bin/install -d -m 0700 %h/.containerdock
+ExecStart=/usr/share/docker.io/contrib/dockerd-rootless.sh --host=unix://%t/docker.sock --host=unix://%h/.containerdock/docker.sock
+Delegate=yes
+KillMode=mixed
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=default.target

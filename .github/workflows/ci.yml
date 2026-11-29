@@ -1,0 +1,34 @@
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift:
+    name: Build and Test (macOS ARM64)
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Verify guest archive
+        working-directory: Sources/ContainerDockCLI/Resources
+        run: echo '6a7ab7ea2e63986e3e40c87f88d782956b5ac3fe2536ed01e725f263e8076cf7  containerdock-guest-arm64.oci.tar' | shasum -a 256 -c -
+
+      - name: Build and run Swift tests
+        run: swift test --force-resolved-versions -j 3
+
+      - name: Verify compiler ownership diagnostics and CLI output
+        run: |
+          bin_dir=$(swift build --show-bin-path)
+          sh Tests/ownership-compiler.sh "$bin_dir"
+          python3 Tests/log-colors.py "$bin_dir/containerdock"
