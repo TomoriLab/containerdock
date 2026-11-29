@@ -11,7 +11,7 @@ A Docker runtime for Apple silicon built on [Apple Container](https://github.com
 
 ### Homebrew
 
-The Homebrew formula builds the development snapshot from source and requires Xcode 26 or later. Your GitHub account needs read access to the [TomoriLab tap](https://github.com/TomoriLab/homebrew-tap). Homebrew installs the Apple container and Docker CLIs as dependencies.
+The Homebrew formula builds the development snapshot from source and requires Xcode 26 or later. Homebrew installs containerdock from the public [TomoriLab tap](https://github.com/TomoriLab/homebrew-tap) along with the Apple container and Docker CLIs.
 
 ```bash
 brew install TomoriLab/tap/containerdock
@@ -68,6 +68,12 @@ Before the first start, run `init` again with the same profile name to change ei
 ### Display Docker containers with nerdctl
 
 With the containerdock launcher on PATH and Linux ARM64 nerdctl installed in the active guest, run `nerdctl ps`. For this default table, containerdock matches the full container ID against the Docker Engine API and fills empty IMAGE and NAMES fields. Commands with options such as `nerdctl ps --format` use the guest client's native output.
+
+## Release to Homebrew
+
+Push a version tag such as `v0.1.0` to publish the tagged commit to the tap. CI builds and tests the commit on macOS ARM64 before the publish job updates `Formula/containerdock.rb` on the tap’s `main` branch. The formula pins the source commit, source archive checksum and bundled guest checksum. Tags may include a SemVer prerelease suffix such as `-rc.1`; the leading `v` is optional.
+
+To preview an update, run the CI workflow manually with a candidate version in `preview_tag`. The preview checks the formula diff and performs a dry-run push. The publish job uses the repository secret `HOMEBREW_TAP_DEPLOY_KEY`, whose public key is registered as a writable deploy key on `TomoriLab/homebrew-tap`.
 
 ## License
 

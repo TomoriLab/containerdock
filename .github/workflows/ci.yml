@@ -1,6 +1,16 @@
 name: CI
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+    tags: ['v[0-9]*.[0-9]*.[0-9]*', '[0-9]*.[0-9]*.[0-9]*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      preview_tag:
+        description: Version tag to preview for Homebrew (optional, dry run)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -21,8 +31,12 @@ jobs:
           persist-credentials: false
 
       - name: Verify guest archive
-        working-directory: Sources/ContainerDockCLI/Resources
-        run: echo '6a7ab7ea2e63986e3e40c87f88d782956b5ac3fe2536ed01e725f263e8076cf7  containerdock-guest-arm64.oci.tar' | shasum -a 256 -c -
+        run: |
+          guest=Sources/ContainerDockCLI/Resources/containerdock-guest-arm64.oci.tar
+          git lfs pointer --check --file=<(git show "HEAD:$guest")
+          oid=$(git show "HEAD:$guest" | sed -n 's/^oid sha256://p')
+          printf '%s  %s\n' "$oid" "$guest" | shasum -a 256 -c -
+        shell: bash
 
       - name: Build and run Swift tests
         run: swift test --force-resolved-versions -j 3
@@ -32,3 +46,67 @@ jobs:
           bin_dir=$(swift build --show-bin-path)
           sh Tests/ownership-compiler.sh "$bin_dir"
           python3 Tests/log-colors.py "$bin_dir/containerdock"
+
+      - name: Test Homebrew formula updates
+        run: python3 Tests/update-homebrew-formula.py
+
+  homebrew:
+    name: Update Homebrew tap
+    needs: swift
+    if: >-
+      github.repository == 'TomoriLab/containerdock' &&
+      ((github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted) ||
+       (github.event_name == 'workflow_dispatch' && inputs.preview_tag != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Fetch pinned source archive
+        run: |
+          commit=$(git rev-parse HEAD)
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://codeload.github.com/TomoriLab/containerdock/tar.gz/$commit" \
+            --output "$RUNNER_TEMP/containerdock.tar.gz"
+
+      - name: Check out Homebrew tap
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: TomoriLab/homebrew-tap
+          ref: main
+          path: tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+
+      - name: Update containerdock formula
+        env:
+          TAG: ${{ inputs.preview_tag || github.ref_name }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          guest=Sources/ContainerDockCLI/Resources/containerdock-guest-arm64.oci.tar
+          oid=$(git show "HEAD:$guest" | sed -n 's/^oid sha256://p')
+          formula=Formula/containerdock.rb
+          git -C tap config user.name 'github-actions[bot]'
+          git -C tap config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            echo "Updating tap (attempt $attempt)."
+            git -C tap fetch origin main
+            git -C tap reset --hard FETCH_HEAD
+            python3 scripts/update-homebrew-formula.py --formula "tap/$formula" \
+              --tag "$TAG" --commit "$commit" --guest-oid "$oid" \
+              --archive "$RUNNER_TEMP/containerdock.tar.gz"
+            if git -C tap diff --quiet -- "$formula"; then exit 0; fi
+            ruby -c "tap/$formula"
+            git -C tap diff --check
+            git -C tap diff -- "$formula"
+            git -C tap add -- "$formula"
+            git -C tap commit -m "feat(containerdock): update to ${TAG#v}"
+            if [[ "$DRY_RUN" == true ]]; then
+              git -C tap push --dry-run origin HEAD:refs/heads/main
+              exit 0
+            fi
+            if git -C tap push origin HEAD:refs/heads/main; then exit 0; fi
+          done
+          exit 1
