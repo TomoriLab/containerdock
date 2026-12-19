@@ -5,7 +5,7 @@ let package = Package(
     name: "containerdock",
     platforms: [.macOS(.v26)],
     products: [.executable(name: "containerdock", targets: ["ContainerDockCLI"])],
-    dependencies: [.package(url: "https://github.com/apple/container.git", exact: "1.7.1")],
+    dependencies: [.package(url: "https://github.com/apple/container.git", exact: "1.8.0")],
     targets: [
         .target(name: "ContainerDockCore"),
         .target(name: "ContainerDockApple", dependencies: [

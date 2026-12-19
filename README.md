@@ -28,7 +28,7 @@ export PATH="$PWD/.build/release:$PATH"
 
 ## Usage
 
-Start the Apple container service and check that containerdock can connect. The current snapshot requires Apple container 1.7.1.
+Start the Apple container service and check that containerdock can connect. The current snapshot requires Apple container 1.8.0.
 
 ```bash
 container system start
@@ -55,7 +55,7 @@ containerdock stop
 
 Each profile defaults to 4 virtual CPUs and 4096 MiB of memory. Both `init [NAME]` and `create NAME --image …` accept `--cpus COUNT` and `--memory MIB`. Omit the name with `init` to configure the default profile.
 
-For example, start a profile named `dev` with 2 virtual CPUs and 2048 MiB of memory. Use `status` to see the configured allocation. Apple container 1.7.1 adds one vCPU and 128 MiB for the guest runtime, so `docker info` can report higher totals.
+For example, start a profile named `dev` with 2 virtual CPUs and 2048 MiB of memory. Use `status` to see the configured allocation. Apple container 1.8.0 adds one vCPU and 128 MiB for the guest runtime, so `docker info` can report higher totals.
 
 ```bash
 containerdock init dev --cpus 2 --memory 2048
