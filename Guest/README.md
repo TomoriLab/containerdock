@@ -7,20 +7,20 @@ This project builds its ARM64 guest from the official Debian 13 slim image and p
 Run from the directory containing the archive with the built `containerdock` executable on the path. The checksum identifies the supplied local build. This is an unsigned development fixture.
 
 ```sh
-printf '%s  %s\n' 6a7ab7ea2e63986e3e40c87f88d782956b5ac3fe2536ed01e725f263e8076cf7 containerdock-guest-arm64.oci.tar | shasum -a 256 -c -
+printf '%s  %s\n' d2b5d099a2e3570e60c9ec46a28fafbe933b8553cbe06d863064cc9e44f2e09f containerdock-guest-arm64.oci.tar | shasum -a 256 -c -
 containerdock import-guest containerdock-guest-arm64.oci.tar
 ```
 
 | Artifact | Verified digest |
 | --- | --- |
-| Official Debian base, Linux ARM64 manifest | `sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b` |
-| ContainerDock Linux ARM64 manifest | `sha256:12611ad165939fc3099a7dee51e245c1cdaafd6bde584485a24c9e59be30773d` |
-| ContainerDock index imported by Apple container 1.7.1 | `sha256:2e02c435c4c529fdfe2bbb56f46b7353b98ff7f89080c37944082062746bfb9c` |
+| Official Debian base, Linux ARM64 manifest | `sha256:ce37a7687975666b0c8a9df65d81d466f03c8bc7296f4e1d36ecc5e4a592e0e7` |
+| ContainerDock Linux ARM64 manifest | `sha256:683c073271ac5a3fb37fc090179e4493ac9328cd616029970aa716b517e68b86` |
+| ContainerDock index imported by Apple container 1.8.0 | `sha256:bcbb12dbaab5a97377bde4479fa671e044f26a4b8a30acfc41369ad706c9c223` |
 
 Create a profile with the reference returned by `import-guest`. The included archive imports as:
 
 ```text
-localhost/containerdock/guest:debian13-2@sha256:2e02c435c4c529fdfe2bbb56f46b7353b98ff7f89080c37944082062746bfb9c
+localhost/containerdock/guest:debian13-3@sha256:bcbb12dbaab5a97377bde4479fa671e044f26a4b8a30acfc41369ad706c9c223
 ```
 
 ## Build a local revision
@@ -34,7 +34,7 @@ docker buildx build --platform linux/arm64 --provenance=false \
 containerdock import-guest containerdock-guest-local.oci.tar
 ```
 
-The base image is pinned by digest. Apt verifies Debian repository metadata and installs the available Debian 13 packages at build time. A subsequent build can resolve newer packages and has its own digest. The supplied build contains docker.io `26.1.5+dfsg1-9+deb13u1+b1`, rootlesskit `2.0.2-2+b9`, slirp4netns `1.2.1-1.1`, runc `1.1.15+ds1-2+deb13u1` and systemd `257.13-1~deb13u1`.
+The base image is pinned by digest. Apt verifies Debian repository metadata and installs the available Debian 13 packages at build time. A subsequent build can resolve newer packages and has its own digest. The supplied build contains docker.io `26.1.5+dfsg1-9+deb13u1+b1`, containerd `1.7.24~ds1-6+deb13u2`, rootlesskit `2.0.2-2+b9`, slirp4netns `1.2.1-1.1`, runc `1.1.15+ds1-2+deb13u1` and systemd `257.13-1~deb13u1`.
 
 ## Startup and socket contract
 

@@ -4,8 +4,8 @@ import CryptoKit
 import Foundation
 
 enum DefaultGuest {
-    static let reference = "localhost/containerdock/guest:debian13-2@sha256:2e02c435c4c529fdfe2bbb56f46b7353b98ff7f89080c37944082062746bfb9c"
-    private static let checksum = "6a7ab7ea2e63986e3e40c87f88d782956b5ac3fe2536ed01e725f263e8076cf7"
+    static let reference = "localhost/containerdock/guest:debian13-3@sha256:bcbb12dbaab5a97377bde4479fa671e044f26a4b8a30acfc41369ad706c9c223"
+    private static let checksum = "d2b5d099a2e3570e60c9ec46a28fafbe933b8553cbe06d863064cc9e44f2e09f"
 
     static func install(using backend: borrowing AppleBackend) async throws -> String {
         guard let archive = Bundle.module.url(forResource: "containerdock-guest-arm64.oci", withExtension: "tar") else {
