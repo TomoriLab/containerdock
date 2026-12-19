@@ -12,7 +12,7 @@ struct Command {
     containerdock import-guest OCI_ARCHIVE
     containerdock create NAME --image OCI_REFERENCE@sha256:DIGEST [--mount-ro PATH | --mount-rw PATH] [--publish HOST:GUEST] [--cpus|-c COUNT] [--memory|-m MIB]
     containerdock start [NAME] [--cpus|-c COUNT] [--memory|-m MIB]
-    containerdock status|stop [NAME]
+    containerdock status|stop|update [NAME]
     containerdock endpoint [NAME] [--runtime docker|containerd]
     """
 
@@ -28,7 +28,7 @@ struct Command {
             try await run(arguments, log: log)
         }
         catch {
-            if !isNerdctl, let action = arguments.first, ["start", "status", "stop"].contains(action) {
+            if !isNerdctl, let action = arguments.first, ["start", "status", "stop", "update"].contains(action) {
                 log.write("\(action) failed: \(error)", level: "ERRO")
             } else {
                 FileHandle.standardError.write(Data(((isNerdctl ? "nerdctl: " : "containerdock: ") + String(describing: error) + "\n").utf8))
@@ -71,8 +71,8 @@ struct Command {
             }
             guard positional.count <= 1, positional.first?.hasPrefix("-") != true else { throw DockError(usage) }
             name = positional.first ?? "default"
-        case "status", "stop":
-            guard arguments.count <= 2 else { throw DockError(usage) }
+        case "status", "stop", "update":
+            guard arguments.count <= 2, arguments.count < 2 || !arguments[1].hasPrefix("-") else { throw DockError(usage) }
             name = arguments.count == 2 ? arguments[1] : "default"
         default:
             throw DockError(usage)
@@ -180,6 +180,16 @@ struct Command {
             log.write("Releasing Docker context")
             try DockerContext().deactivate(profile: name, socket: lease.store.socket)
             log.write("Profile '\(name)' is stopped")
+        case "update":
+            let result = try await backend.updateRuntime(lease, profileName: name) { message, level in
+                log.write(message, level: level, context: "docker")
+            }
+            if result.updated {
+                print(RuntimeUpdatePlan.formatVersionReport(
+                    previous: result.previousVersion,
+                    current: result.currentVersion
+                ))
+            }
         default: throw DockError(usage)
         }
     }

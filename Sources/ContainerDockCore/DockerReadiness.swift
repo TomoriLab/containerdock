@@ -45,6 +45,21 @@ public enum DockerReadiness {
         }
     }
 
+    package static func serverVersion(socket: URL) async throws -> String {
+        let path = Array(socket.path.utf8CString)
+        guard path.count <= MemoryLayout.size(ofValue: sockaddr_un().sun_path) else {
+            throw DockError("Docker socket path exceeds the macOS Unix socket length limit.")
+        }
+        return try await Task.detached {
+            let data = try request("/version", path: path, deadline: .now + .seconds(2))
+            let version = try JSONDecoder().decode(EngineVersion.self, from: data)
+            guard !version.version.isEmpty else {
+                throw DockError("Docker version response was incomplete.")
+            }
+            return version.version
+        }.value
+    }
+
     public static func wait(socket: URL) async throws {
         let path = Array(socket.path.utf8CString)
         guard path.count <= MemoryLayout.size(ofValue: sockaddr_un().sun_path) else {

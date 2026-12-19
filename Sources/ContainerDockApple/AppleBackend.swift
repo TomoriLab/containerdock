@@ -19,7 +19,7 @@ public struct AppleBackend: ~Copyable, Sendable {
     private static let expectedServiceVersion = "1.8.0"
     private static let ownerLabel = "io.containerdock.profile"
     private static let imageLabel = "io.containerdock.requested-image"
-    private let client = ContainerClient()
+    let client = ContainerClient()
 
     public init() {}
 
@@ -44,7 +44,7 @@ public struct AppleBackend: ~Copyable, Sendable {
         try ContainerConfiguration.Resources.validate(memoryInBytes: memory * 1_048_576)
     }
 
-    private func serviceHealth() async throws -> SystemHealth {
+    func serviceHealth() async throws -> SystemHealth {
         let health = try await ClientHealthCheck.ping(timeout: .seconds(5))
         guard health.apiServerVersion == Self.expectedServiceVersion else {
             throw BackendError("Expected Apple container service \(Self.expectedServiceVersion); found \(health.apiServerVersion).")
@@ -68,7 +68,7 @@ public struct AppleBackend: ~Copyable, Sendable {
         #endif
     }
 
-    private func ownedContainer(id: String) async throws -> ContainerSnapshot? {
+    func ownedContainer(id: String) async throws -> ContainerSnapshot? {
         guard let snapshot = try await client.list(filters: .init(ids: [id])).first(where: { $0.id == id }) else {
             return nil
         }
@@ -404,7 +404,7 @@ public struct AppleBackend: ~Copyable, Sendable {
         }
     }
 
-    private func restrictSocket(_ socket: URL) throws {
+    func restrictSocket(_ socket: URL) throws {
         let owner = try OwnedDescriptor(adopting: open(
             socket.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
         ))
