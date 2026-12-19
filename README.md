@@ -48,6 +48,8 @@ Check the profile status. When you are finished, stop the profile.
 
 ```bash
 containerdock status
+containerdock version
+containerdock --version
 containerdock stop
 ```
 
