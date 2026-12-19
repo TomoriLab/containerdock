@@ -13,11 +13,13 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/update-homebrew-formula.py"
 GUEST = "Sources/ContainerDockCLI/Resources/containerdock-guest-arm64.oci.tar"
+MANIFEST = "Package.swift"
 COMMIT = "a" * 40
 OLD = "b" * 40
 ZERO = "0" * 64
 GUEST_DATA = b"guest archive fixture"
 GUEST_OID = hashlib.sha256(GUEST_DATA).hexdigest()
+MANIFEST_DATA = b'dependencies: [.package(url: "https://github.com/apple/container.git", exact: "1.8.0")],\n'
 
 
 class FormulaTests(unittest.TestCase):
@@ -30,6 +32,11 @@ class FormulaTests(unittest.TestCase):
   url "https://codeload.github.com/TomoriLab/containerdock/tar.gz/{OLD}"
   version "0.1.0-20261129-1795922652"
   sha256 "{ZERO}"
+  def caveats
+    <<~EOS
+      This snapshot requires Apple container service 1.7.1.
+    EOS
+  end
   test do
     assert_equal "{ZERO}", archive.sha256
   end
@@ -37,9 +44,10 @@ end
 '''
         self.formula.write_text(self.original)
         with tarfile.open(self.archive, "w:gz") as tar:
-            info = tarfile.TarInfo(f"containerdock-{COMMIT}/{GUEST}")
-            info.size = len(GUEST_DATA)
-            tar.addfile(info, io.BytesIO(GUEST_DATA))
+            for relpath, payload in [(GUEST, GUEST_DATA), (MANIFEST, MANIFEST_DATA)]:
+                info = tarfile.TarInfo(f"containerdock-{COMMIT}/{relpath}")
+                info.size = len(payload)
+                tar.addfile(info, io.BytesIO(payload))
 
     def invoke(self, tag, commit=COMMIT, guest=GUEST_OID):
         return subprocess.run(
@@ -55,6 +63,7 @@ end
     def test_stable_release_and_replay(self):
         self.succeeds("v0.1.0")
         expected = self.original.replace(OLD, COMMIT).replace("0.1.0-20261129-1795922652", "0.1.0")
+        expected = expected.replace("1.7.1", "1.8.0")
         expected = expected.replace(ZERO, hashlib.sha256(self.archive.read_bytes()).hexdigest(), 1)
         self.assertEqual(self.formula.read_text(), expected.replace(ZERO, GUEST_OID))
         self.succeeds("0.1.0")
@@ -91,6 +100,15 @@ end
         self.formula.write_text(before)
         self.assertNotEqual(self.invoke("v1.0.0").returncode, 0)
         self.assertEqual(self.formula.read_text(), before)
+
+    def test_missing_apple_container_pin_rejected(self):
+        with tarfile.open(self.archive, "w:gz") as tar:
+            for relpath, payload in [(GUEST, GUEST_DATA), (MANIFEST, b"dependencies: []\n")]:
+                info = tarfile.TarInfo(f"containerdock-{COMMIT}/{relpath}")
+                info.size = len(payload)
+                tar.addfile(info, io.BytesIO(payload))
+        self.assertNotEqual(self.invoke("v1.0.0").returncode, 0)
+        self.assertEqual(self.formula.read_text(), self.original)
 
 
 if __name__ == "__main__":
