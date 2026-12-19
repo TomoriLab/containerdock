@@ -16,6 +16,7 @@ private struct BackendError: LocalizedError, CustomStringConvertible {
 }
 
 public struct AppleBackend: ~Copyable, Sendable {
+    private static let expectedServiceVersion = "1.8.0"
     private static let ownerLabel = "io.containerdock.profile"
     private static let imageLabel = "io.containerdock.requested-image"
     private let client = ContainerClient()
@@ -45,8 +46,8 @@ public struct AppleBackend: ~Copyable, Sendable {
 
     private func checkServiceVersion() async throws -> String {
         let version = try await ClientHealthCheck.ping(timeout: .seconds(5)).apiServerVersion
-        guard version == "1.7.1" else {
-            throw BackendError("Expected Apple container service 1.7.1; found \(version).")
+        guard version == Self.expectedServiceVersion else {
+            throw BackendError("Expected Apple container service \(Self.expectedServiceVersion); found \(version).")
         }
         return version
     }
