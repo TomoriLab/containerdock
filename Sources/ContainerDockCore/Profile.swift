@@ -66,6 +66,16 @@ public struct Profile: Codable, Sendable {
 public struct ProfileStore {
     public let directory: URL
 
+    public static func exists(name: String, root: URL? = nil) -> Bool {
+        guard (1...40).contains(name.utf8.count),
+              name.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }) else {
+            return false
+        }
+        let base = root ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".containerdock")
+        let metadata = base.appendingPathComponent(name).appendingPathComponent("profile.json")
+        return FileManager.default.fileExists(atPath: metadata.path)
+    }
+
     public init(name: String, root: URL? = nil) throws {
         guard (1...40).contains(name.utf8.count),
               name.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }) else {

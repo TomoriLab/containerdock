@@ -126,6 +126,16 @@ extension AppleBackend {
         )
     }
 
+    package borrowing func runningDockerVersion(_ lease: borrowing LockedProfile) async -> String? {
+        guard let profile = try? lease.loadIfPresent(),
+              let guest = try? await ownedContainer(id: profile.id),
+              guest.status == .running,
+              guest.configuration.publishedSockets.contains(where: { $0.hostPath.string == lease.store.socket.path }) else {
+            return nil
+        }
+        return await dockerVersionSummary(socket: lease.store.socket)
+    }
+
     private static let aptEnvironment = [
         "DEBIAN_FRONTEND=noninteractive",
         "LANG=C.UTF-8",

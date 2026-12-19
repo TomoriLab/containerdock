@@ -25,6 +25,9 @@ import Testing
 @Test func rejectsPathTraversalAndMutableImage() {
     #expect(throws: DockError.self) { try ProfileStore(name: "../other") }
     #expect(throws: DockError.self) { try Profile(image: "guest:latest", mount: nil, readOnly: true, ports: [:]) }
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    #expect(!ProfileStore.exists(name: "missing", root: root))
+    #expect(!FileManager.default.fileExists(atPath: root.path))
 }
 
 @Test func legacyProfileUsesOriginalVMSizeAndRetainsIdentityAfterResize() throws {

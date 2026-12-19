@@ -14,6 +14,8 @@ struct Command {
     containerdock start [NAME] [--cpus|-c COUNT] [--memory|-m MIB]
     containerdock status|stop|update [NAME]
     containerdock endpoint [NAME] [--runtime docker|containerd]
+    containerdock version [NAME]
+    containerdock --version
     """
 
     static func main() async {
@@ -48,6 +50,30 @@ struct Command {
         }
         let backend = AppleBackend()
         if arguments == ["--help"] || arguments == ["help"] { print(usage); return }
+        if arguments == ["--version"] {
+            print(BuildVersion.formatShort())
+            return
+        }
+        if arguments.first == "version" {
+            guard arguments.count <= 2, arguments.count < 2 || !arguments[1].hasPrefix("-") else {
+                throw DockError(usage)
+            }
+            let profileName = arguments.count == 2 ? arguments[1] : "default"
+            let dockerVersion: String?
+            if ProfileStore.exists(name: profileName),
+               let store = try? ProfileStore(name: profileName),
+               let lease = try? store.lock() {
+                dockerVersion = await backend.runningDockerVersion(lease)
+            } else {
+                dockerVersion = nil
+            }
+            print(BuildVersion.formatDetailed(
+                runtime: dockerVersion != nil ? "docker" : nil,
+                arch: dockerVersion != nil ? "aarch64" : nil,
+                dockerVersion: dockerVersion
+            ))
+            return
+        }
         if arguments == ["doctor"] { print(try await backend.doctor()); return }
         if arguments.count == 2, arguments[0] == "import-guest" {
             for reference in try await backend.importGuest(at: arguments[1]) { print(reference) }
