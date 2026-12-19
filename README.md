@@ -76,6 +76,15 @@ containerdock config dev --cpus 4 --memory 4096
 containerdock start dev
 ```
 
+### Update the container runtime
+
+To update the guest container runtime packages (`docker.io`, `containerd`, `runc`, `rootlesskit`, `slirp4netns` and `fuse-overlayfs`) in place without recreating the profile or losing Docker data, run `update` while the profile is running. Omit the name to target the default profile.
+
+```bash
+containerdock update
+containerdock update dev
+```
+
 ### Display Docker containers with nerdctl
 
 With the containerdock launcher on PATH and Linux ARM64 nerdctl installed in the active guest, run `nerdctl ps`. For this default table, containerdock matches the full container ID against the Docker Engine API and fills empty IMAGE and NAMES fields. Commands with options such as `nerdctl ps --format` use the guest client's native output.
