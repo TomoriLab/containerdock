@@ -10,8 +10,12 @@ from pathlib import Path
 
 
 GUEST = "Sources/ContainerDockCLI/Resources/containerdock-guest-arm64.oci.tar"
+MANIFEST = "Package.swift"
 SOURCE = "https://codeload.github.com/TomoriLab/containerdock/tar.gz/"
 HEX256 = r"[0-9a-f]{64}"
+APPLE_CONTAINER_PIN = re.compile(
+    r'\.package\(\s*url:\s*"https://github\.com/apple/container\.git",\s*exact:\s*"((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))"\s*\)'
+)
 
 
 def sha256(stream):
@@ -58,19 +62,34 @@ def update(formula, tag, commit, archive, guest_oid):
         print(f"Skipping older version {version}")
         return
 
-    member_name = f"containerdock-{commit}/{GUEST}"
-    count = 0
+    guest_member = f"containerdock-{commit}/{GUEST}"
+    manifest_member = f"containerdock-{commit}/{MANIFEST}"
+    guest_count = 0
+    manifest_count = 0
+    apple_container_version = None
     with tarfile.open(archive, mode="r|gz") as source:
         for member in source:
-            if member.name == member_name:
-                count += 1
-                if count != 1 or not member.isfile():
+            if member.name == guest_member:
+                guest_count += 1
+                if guest_count != 1 or not member.isfile():
                     raise ValueError("Invalid or duplicate bundled guest archive")
                 with source.extractfile(member) as guest:
                     if sha256(guest) != guest_oid:
                         raise ValueError("Bundled guest digest does not match the release's Git LFS object ID")
-    if count != 1:
+            elif member.name == manifest_member:
+                manifest_count += 1
+                if manifest_count != 1 or not member.isfile():
+                    raise ValueError("Invalid or duplicate Package.swift in release archive")
+                with source.extractfile(member) as manifest:
+                    text = manifest.read().decode("utf-8")
+                    matches = list(APPLE_CONTAINER_PIN.finditer(text))
+                    if len(matches) != 1:
+                        raise ValueError("Expected exactly one pinned apple/container version in Package.swift")
+                    apple_container_version = matches[0][1]
+    if guest_count != 1:
         raise ValueError(f"Missing guest archive in release commit {commit}")
+    if manifest_count != 1 or apple_container_version is None:
+        raise ValueError(f"Missing Package.swift in release commit {commit}")
     with archive.open("rb") as source:
         archive_digest = sha256(source)
 
@@ -79,6 +98,7 @@ def update(formula, tag, commit, archive, guest_oid):
         (version_pattern, version),
         (rf'^  url "({re.escape(SOURCE)}[0-9a-f]{{40}})"$', SOURCE + commit),
         (rf'^  sha256 "({HEX256})"$', archive_digest),
+        (r'Apple container service ((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.', apple_container_version),
         (rf'^    assert_equal "({HEX256})", archive\.sha256$', guest_oid),
     ]:
         match = unique_field(result, pattern)
