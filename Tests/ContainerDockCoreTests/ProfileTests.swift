@@ -14,6 +14,7 @@ import Testing
     #expect(stored.id == profile.id)
     #expect(stored.cpuCount == 2)
     #expect(stored.memoryMiB == 3072)
+    #expect(store.rootfs == store.directory.appendingPathComponent("rootfs.ext4"))
     #expect(throws: DockError.self) { try lease.create(profile) }
     #expect(throws: DockError.self) { _ = try store.lock() }
     _ = consume lease

@@ -6,11 +6,13 @@ import Foundation
 @main
 struct Command {
     static let usage = """
-    containerdock init [NAME] [--cpus COUNT] [--memory MIB]
+    containerdock init [NAME] [--cpus|-c COUNT] [--memory|-m MIB]
+    containerdock config [NAME] [--cpus|-c COUNT] [--memory|-m MIB]
     containerdock doctor
     containerdock import-guest OCI_ARCHIVE
-    containerdock create NAME --image OCI_REFERENCE@sha256:DIGEST [--mount-ro PATH | --mount-rw PATH] [--publish HOST:GUEST] [--cpus COUNT] [--memory MIB]
-    containerdock start|status|stop [NAME]
+    containerdock create NAME --image OCI_REFERENCE@sha256:DIGEST [--mount-ro PATH | --mount-rw PATH] [--publish HOST:GUEST] [--cpus|-c COUNT] [--memory|-m MIB]
+    containerdock start [NAME] [--cpus|-c COUNT] [--memory|-m MIB]
+    containerdock status|stop [NAME]
     containerdock endpoint [NAME] [--runtime docker|containerd]
     """
 
@@ -55,8 +57,8 @@ struct Command {
         var runtime = "docker"
         let name: String
         switch action {
-        case "init":
-            name = arguments.dropFirst().first.flatMap { $0.hasPrefix("--") ? nil : $0 } ?? "default"
+        case "init", "config", "start":
+            name = arguments.dropFirst().first.flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "default"
         case "create" where arguments.count >= 2:
             name = arguments[1]
         case "endpoint":
@@ -67,9 +69,9 @@ struct Command {
                 guard ["docker", "containerd"].contains(runtime) else { throw DockError(usage) }
                 positional.removeSubrange(option...option + 1)
             }
-            guard positional.count <= 1, positional.first?.hasPrefix("--") != true else { throw DockError(usage) }
+            guard positional.count <= 1, positional.first?.hasPrefix("-") != true else { throw DockError(usage) }
             name = positional.first ?? "default"
-        case "start", "status", "stop":
+        case "status", "stop":
             guard arguments.count <= 2 else { throw DockError(usage) }
             name = arguments.count == 2 ? arguments[1] : "default"
         default:
@@ -83,21 +85,14 @@ struct Command {
     static func perform(_ action: String, arguments: [String], name: String, runtime: String, log: CommandLog, lease: borrowing LockedProfile, backend: borrowing AppleBackend) async throws {
         if action == "init" {
             let label = name == "default" ? "Default profile" : "Profile '\(name)'"
-            let hasName = arguments.count > 1 && !arguments[1].hasPrefix("--")
+            let hasName = arguments.count > 1 && !arguments[1].hasPrefix("-")
             let options = try ProfileOptions(arguments.dropFirst(hasName ? 2 : 1), forBundledGuest: true)
-            if let existing = try lease.loadIfPresent() {
-                let cpus = options.cpuCount ?? existing.cpuCount
-                let memory = options.memoryMiB ?? existing.memoryMiB
-                if cpus == existing.cpuCount && memory == existing.memoryMiB {
-                    print("\(label) already initialized.")
-                    return
+            if try lease.loadIfPresent() != nil {
+                if options.cpuCount != nil || options.memoryMiB != nil {
+                    let target = name == "default" ? "" : " \(name)"
+                    throw DockError("\(label) already initialized. Use 'containerdock start\(target)' or 'containerdock config\(target)' with --cpus/--memory to change its resources.")
                 }
-                try AppleBackend.validateResources(cpuCount: cpus, memoryMiB: memory)
-                guard try await backend.status(lease) == nil else {
-                    throw DockError("The VM already exists. Use 'containerdock init NEW_NAME' to create a profile with different resources.")
-                }
-                try lease.updateResources(cpuCount: cpus, memoryMiB: memory)
-                print("Updated resources for profile '\(name)'.")
+                print("\(label) already initialized.")
                 return
             }
             let profile = try options.profile(image: DefaultGuest.reference)
@@ -106,19 +101,49 @@ struct Command {
             print("\(label) initialized.")
             return
         }
+        if action == "config" {
+            let hasName = arguments.count > 1 && !arguments[1].hasPrefix("-")
+            let options = try ProfileOptions(arguments.dropFirst(hasName ? 2 : 1), forBundledGuest: true)
+            guard let existing = try lease.loadIfPresent() else {
+                let hint = name == "default" ? "Run containerdock init first." : "Create the named profile first."
+                throw DockError("Profile has not been initialized. " + hint)
+            }
+            if options.cpuCount == nil && options.memoryMiB == nil {
+                print("Profile '\(name)': \(existing.cpuCount) CPUs, \(existing.memoryMiB) MiB memory")
+                return
+            }
+            let cpus = options.cpuCount ?? existing.cpuCount
+            let memory = options.memoryMiB ?? existing.memoryMiB
+            let changed = try await backend.updateResources(lease, profileName: name, cpuCount: cpus, memoryMiB: memory)
+            if changed {
+                print("Updated resources for profile '\(name)': \(cpus) CPUs, \(memory) MiB memory.")
+            } else {
+                print("Profile '\(name)' already uses \(cpus) CPUs and \(memory) MiB memory.")
+            }
+            return
+        }
         if action == "create" {
             let options = try ProfileOptions(arguments.dropFirst(2), forBundledGuest: false)
             guard let image = options.image else { throw DockError(usage) }
             try lease.create(try options.profile(image: image))
             return
         }
-        guard try lease.loadIfPresent() != nil else {
-            let hint = arguments.count == 1 ? "Run containerdock init first." : "Create the named profile first."
+        guard let existingProfile = try lease.loadIfPresent() else {
+            let hint = name == "default" ? "Run containerdock init first." : "Create the named profile first."
             throw DockError("Profile has not been initialized. " + hint)
         }
         switch action {
         case "start":
+            let hasName = arguments.count > 1 && !arguments[1].hasPrefix("-")
+            let options = try ProfileOptions(arguments.dropFirst(hasName ? 2 : 1), forBundledGuest: true)
             log.write("Starting containerdock profile '\(name)'")
+            if options.cpuCount != nil || options.memoryMiB != nil {
+                let cpus = options.cpuCount ?? existingProfile.cpuCount
+                let memory = options.memoryMiB ?? existingProfile.memoryMiB
+                if try await backend.updateResources(lease, profileName: name, cpuCount: cpus, memoryMiB: memory) {
+                    log.write("Updated resources for profile '\(name)': \(cpus) CPUs, \(memory) MiB memory")
+                }
+            }
             log.write("Preparing Linux VM with Apple container")
             try await backend.start(lease)
             log.write("Waiting for rootless Docker Engine")
@@ -172,13 +197,13 @@ struct Command {
             while let key = iterator.next() {
                 guard let value = iterator.next() else { throw DockError(usage) }
                 switch key {
-                case "--cpus", "--memory":
+                case "-c", "--cpu", "--cpus", "-m", "--memory":
                     guard let number = Int(value), number > 0 else {
                         throw DockError("\(key) requires a positive integer.")
                     }
-                    if key == "--cpus", cpuCount == nil {
+                    if ["-c", "--cpu", "--cpus"].contains(key), cpuCount == nil {
                         cpuCount = number
-                    } else if key == "--memory", memoryMiB == nil {
+                    } else if ["-m", "--memory"].contains(key), memoryMiB == nil {
                         memoryMiB = number
                     } else {
                         throw DockError("Duplicate option: \(key)")
