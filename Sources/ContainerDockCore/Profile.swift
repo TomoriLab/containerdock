@@ -85,6 +85,7 @@ public struct ProfileStore {
 
     public var socket: URL { directory.appendingPathComponent("docker.sock") }
     public var containerdSocket: URL { directory.appendingPathComponent("containerd.sock") }
+    public var rootfs: URL { directory.appendingPathComponent("rootfs.ext4") }
     private var metadata: URL { directory.appendingPathComponent("profile.json") }
 
     package func lock() throws -> LockedProfile {

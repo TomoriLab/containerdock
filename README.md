@@ -53,7 +53,7 @@ containerdock stop
 
 ### Configure CPU and memory
 
-Each profile defaults to 4 virtual CPUs and 4096 MiB of memory. Both `init [NAME]` and `create NAME --image …` accept `--cpus COUNT` and `--memory MIB`. Omit the name with `init` to configure the default profile.
+Each profile defaults to 4 virtual CPUs and 4096 MiB of memory. `init [NAME]`, `create NAME --image …`, `start [NAME]` and `config [NAME]` accept `--cpus COUNT` (aliases `--cpu`, `-c`) and `--memory MIB` (alias `-m`). Omit the name with `init`, `start` or `config` to target the default profile.
 
 For example, start a profile named `dev` with 2 virtual CPUs and 2048 MiB of memory. Use `status` to see the configured allocation. Apple container 1.8.0 adds one vCPU and 128 MiB for the guest runtime, so `docker info` can report higher totals.
 
@@ -63,7 +63,18 @@ containerdock start dev
 containerdock status dev
 ```
 
-Before the first start, run `init` again with the same profile name to change either setting. Once the VM exists, its allocation is fixed even when stopped. To use a different allocation, initialize another named profile. Each profile has its own guest disk and Docker data.
+To change CPU or memory on an existing profile without deleting its guest disk or Docker data, stop the profile and start it with the new flags, or update it while stopped with `config`. Run `config [NAME]` without resource flags to inspect its current allocation.
+
+```bash
+containerdock stop dev
+containerdock start dev --cpus 4 --memory 4096
+```
+
+```bash
+containerdock stop dev
+containerdock config dev --cpus 4 --memory 4096
+containerdock start dev
+```
 
 ### Display Docker containers with nerdctl
 
